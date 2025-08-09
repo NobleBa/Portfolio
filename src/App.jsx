@@ -628,10 +628,10 @@ export default function Portfolio() {
       { id: "about", label: T.profil },
       { id: "experience", label: T.experience },
       { id: "projects", label: T.projets },
+      { id: "documents", label: T.documents },
       { id: "skills", label: T.competences },
       { id: "education", label: T.formations },
       { id: "contact", label: T.contact },
-      { id: "documents", label: T.documents },
     ],
     [T]
   );
