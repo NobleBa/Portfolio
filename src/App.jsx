@@ -193,6 +193,24 @@ const STR = {
   },
 };
 
+const LANG_LABELS = {
+  fr: { Français: "Français", Anglais: "Anglais", Japonais: "Japonais" },
+  en: { Français: "French",   Anglais: "English",  Japonais: "Japanese" },
+};
+
+const LEVEL_LABELS = {
+  fr: {
+    Native: "Natif",
+    "TOEIC 950/990": "TOEIC 950/990",
+    "Studying JLPT N3": "Apprentissage JLPT N3",
+  },
+  en: {
+    Natif: "Native",
+    "TOEIC 950/990": "TOEIC 950/990",
+    "Apprentissage JLPT N3": "Studying JLPT N3",
+  },
+};
+
 // ==========================
 // Animations
 // ==========================
@@ -496,13 +514,56 @@ export default function Portfolio() {
   const [lang, setLang] = useLang();
   const T = STR[lang];
   const [palette, setPalette, COLORS] = usePalette();
-  const sections = ["about", "experience", "projects", "now", "documents", "skills", "education", "contact"];
+  const sections = ["about", "experience", "projects", "documents", "skills", "education", "contact"];
   const active = useActiveSection(sections);
 
   const { repos, loading, error } = useGithubRepos(CONFIG.githubUser);
   const activity = useGithubActivity(CONFIG.githubUser);
   const year = new Date().getFullYear();
   const [pdfPreview, setPdfPreview] = useState(null); // string | null
+
+  // --- Contact helpers ---
+  const cleanPhone = CONFIG.phone.replace(/\D/g, ""); // ex: "33652573824"
+  const waText = encodeURIComponent(
+    lang === "fr"
+      ? "Bonjour Raphaël, je viens de votre portfolio 🙂"
+      : "Hi Raphaël, reaching out from your portfolio 🙂"
+  );
+  const waLink = `https://wa.me/${cleanPhone}?text=${waText}`;
+
+  const downloadVCard = () => {
+    const fullName = CONFIG.name;
+    const [first = "", ...rest] = fullName.split(" ");
+    const last = rest.join(" ");
+    const org = ""; // mets ta boîte/école si tu veux
+    const title = lang === "fr" ? CONFIG.taglineFR : CONFIG.taglineEN;
+    const city = lang === "fr" ? CONFIG.locationFR : CONFIG.locationEN;
+
+    const vcf = [
+      "BEGIN:VCARD",
+      "VERSION:3.0",
+      `N:${last};${first};;;`,
+      `FN:${fullName}`,
+      `EMAIL;TYPE=INTERNET,PREF:${CONFIG.email}`,
+      `TEL;TYPE=CELL:${cleanPhone}`,
+      `ADR;TYPE=WORK:;;${city};;;;`,
+      `ORG:${org}`,
+      `TITLE:${title}`,
+      CONFIG.githubUser ? `URL:https://github.com/${CONFIG.githubUser}` : "",
+      "END:VCARD",
+    ].filter(Boolean).join("\n");
+
+    const blob = new Blob([vcf], { type: "text/vcard" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${fullName.replace(/\s+/g, "_")}.vcf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
 
   // ===== Toolbar state for projects =====
   const [filterLang, setFilterLang] = useState("All");
@@ -567,7 +628,6 @@ export default function Portfolio() {
       { id: "about", label: T.profil },
       { id: "experience", label: T.experience },
       { id: "projects", label: T.projets },
-      { id: "now", label: T.now },
       { id: "skills", label: T.competences },
       { id: "education", label: T.formations },
       { id: "contact", label: T.contact },
@@ -584,8 +644,6 @@ export default function Portfolio() {
       "from-sky-50 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800",
     projects:
       "from-indigo-50 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800",
-    now:
-      "from-fuchsia-50 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800",
     skills:
       "from-amber-50 via-slate-100 to-slate-200 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800",
     education:
@@ -800,8 +858,8 @@ export default function Portfolio() {
               <ul className="space-y-1 text-sm text-slate-700 dark:text-white/80">
                 {CONFIG.languages.map((l) => (
                   <li key={l.name} className="flex justify-between">
-                    <span>{l.name}</span>
-                    <span>{l.level}</span>
+                    <span>{(LANG_LABELS[lang] && LANG_LABELS[lang][l.name]) || l.name}</span>
+                    <span>{(LEVEL_LABELS[lang] && LEVEL_LABELS[lang][l.level]) || l.level}</span>
                   </li>
                 ))}
               </ul>
@@ -886,36 +944,6 @@ export default function Portfolio() {
             ))}
           </div>
         </section>
-
-        {/* Now / activité GitHub */}
-        <Section id="now" title={`${T.now} • GitHub`}>
-          {!CONFIG.githubUser ? (
-            <Card>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                Renseigne ton pseudo GitHub pour voir l'activité récente.
-              </p>
-            </Card>
-          ) : (
-            <div className="grid md:grid-cols-2 gap-4">
-              {activity.slice(0, 6).map((ev, i) => (
-                <Card key={ev.id || i}>
-                  <div className="flex items-start gap-3">
-                    <Activity className="mt-0.5" size={18} />
-                    <div className="text-sm">
-                      <div className="font-medium">
-                        {ev.type?.replace(/Event$/, "")}
-                        {ev.repo?.name ? ` — ${ev.repo.name}` : ""}
-                      </div>
-                      <div className="text-slate-600 dark:text-slate-400">
-                        {ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </Section>
 
         {/* Documents / Publications */}
         <Section id="documents" title={T.documents}>
@@ -1011,26 +1039,69 @@ export default function Portfolio() {
         {/* Contact */}
         <Section id="contact" title={T.contact}>
           <Card>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
-              <a className="inline-flex items-center gap-2 hover:underline" href={`mailto:${CONFIG.email}`}>
-                <Mail size={18} /> {T.email}: {CONFIG.email}
-              </a>
-              <a
-                className="inline-flex items-center gap-2 hover:underline"
-                href={`tel:${CONFIG.phone.replaceAll(" ", "")}`}
-              >
-                <Phone size={18} /> {T.telephone}: {CONFIG.phone}
-              </a>
-              {CONFIG.socials.linkedin && (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {/* Colonne 1 : liens rapides stylés */}
+              <div className="space-y-3">
                 <a
-                  className="inline-flex items-center gap-2 hover:underline"
-                  href={CONFIG.socials.linkedin}
-                  target="__blank"
-                  rel="noreferrer"
+                  className="group inline-flex items-center gap-5 rounded-xl border border-black/10 dark:border-white/20 bg-white/70 dark:bg-slate-900/50 px-4 py-2 shadow hover:shadow-md hover:ring-2 hover:ring-emerald-400/30 transition"
+                  href={`mailto:${CONFIG.email}`}
                 >
-                  <Linkedin size={18} /> LinkedIn
+                  <Mail className="text-emerald-500" size={18} />
+                  <span className="group-hover:underline">{T.email}: {CONFIG.email}</span>
                 </a>
-              )}
+
+                <a
+                  className="group inline-flex items-center gap-5 rounded-xl border border-black/10 dark:border-white/20 bg-white/70 dark:bg-slate-900/50 px-4 py-2 shadow hover:shadow-md hover:ring-2 hover:ring-sky-400/30 transition"
+                  href={`tel:${CONFIG.phone.replaceAll(" ", "")}`}
+                >
+                  <Phone className="text-sky-500" size={18} />
+                  <span className="group-hover:underline">{T.telephone}: {CONFIG.phone}</span>
+                </a>
+
+                {CONFIG.socials.linkedin && (
+                  <a
+                    className="group inline-flex items-center gap-5 rounded-xl border border-black/10 dark:border-white/20 bg-white/70 dark:bg-slate-900/50 px-4 py-2 shadow hover:shadow-md hover:ring-2 hover:ring-sky-400/30 transition"
+                    href={CONFIG.socials.linkedin}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Linkedin className="text-sky-500" size={18} />
+                    <span className="group-hover:underline">LinkedIn</span>
+                  </a>
+                )}
+
+                {CONFIG.socials.github && (
+                  <a
+                    className="group inline-flex items-center gap-2 rounded-xl border border-black/10 dark:border-white/20 bg-white/70 dark:bg-slate-900/50 px-4 py-2 shadow hover:shadow-md hover:ring-2 hover:ring-gray-400/30 transition"
+                    href={CONFIG.socials.github}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Github className="text-black dark:text-white" size={18} />
+                    <span className="group-hover:underline">GitHub</span>
+                  </a>
+                )}
+              </div>
+
+              {/* Colonne 2 : actions vCard / WhatsApp */}
+              <div className="space-y-3">
+                <button
+                  onClick={downloadVCard}
+                  className="inline-flex items-center gap-2 rounded-xl text-white px-4 py-2 font-medium shadow hover:shadow-lg active:scale-[0.98]"
+                  style={{ backgroundImage: `linear-gradient(90deg, ${COLORS[0]}, ${COLORS[1]})`, marginRight: "10px" }}
+                >
+                  <FileDown size={18} />
+                  Télécharger ma vCard (.vcf)
+                </button>
+
+                <a
+                  href={`mailto:${CONFIG.email}?subject=${encodeURIComponent('Contact – ' + CONFIG.name)}`}
+                  className="inline-flex items-center gap-2 rounded-xl border border-black/10 dark:border-white/20 bg-white/70 dark:bg-slate-900/50 px-4 py-2 shadow hover:shadow-md hover:ring-2 hover:ring-emerald-400/30 transition"
+                >
+                  <ExternalLink size={18} />
+                  Ouvrir mon client mail
+                </a>
+              </div>
             </div>
           </Card>
         </Section>
